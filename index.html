@@ -1,0 +1,2178 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>114學年度第2學期實習生課程表</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans TC & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS (xlsx) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', '"Inter"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.22s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased pb-24 md:pb-12">
+
+    <!-- 頂部導航列 -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-xs">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-blue-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                    <i data-lucide="calendar-heart" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 id="app-title" class="text-base sm:text-lg font-bold text-slate-900 truncate">114學年度第2學期實習生課程表</h1>
+                        <span id="mode-badge" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
+                            學生唯讀檢視模式
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                        <p id="app-subtitle" class="text-xs text-slate-500 truncate">放射科臨床教學排程與自主學習查詢</p>
+                        <!-- 資料來源狀態徽章 -->
+                        <span id="source-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            <i data-lucide="database" class="w-3 h-3"></i>
+                            <span id="source-badge-text">內建/本機備援資料</span>
+                        </span>
+                        <button onclick="reloadExternalJSON(true)" id="reload-json-btn" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 transition-colors" title="重新讀取 ./schedule.json">
+                            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                            <span>重新載入 schedule.json</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右側操作按鈕群 -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button onclick="openCourseFormModal()" class="admin-only flex items-center gap-1.5 px-3 py-2 bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>新增課程</span>
+                </button>
+                <button onclick="openImportModal()" class="admin-only hidden sm:flex items-center gap-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-900 active:scale-95 text-white text-xs sm:text-sm font-medium rounded-xl shadow-xs transition-all cursor-pointer">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    <span>匯入 Excel / JSON</span>
+                </button>
+                <button onclick="downloadScheduleJSON(allCourses)" class="admin-only hidden md:flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer" title="下載 schedule.json 以便更新至 GitHub">
+                    <i data-lucide="file-json" class="w-4 h-4"></i>
+                    <span>下載 schedule.json</span>
+                </button>
+                <button onclick="openShareModal()" class="admin-only flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition-all cursor-pointer">
+                    <i data-lucide="share-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">分享唯讀版</span>
+                    <span class="sm:hidden">分享</span>
+                </button>
+
+                <!-- 更多選單 -->
+                <div class="relative">
+                    <button onclick="toggleMoreMenu()" id="more-menu-btn" class="p-2 text-slate-600 hover:bg-slate-100 active:scale-95 rounded-xl border border-slate-200 transition-all" aria-label="更多選項">
+                        <i data-lucide="more-vertical" class="w-4 h-4"></i>
+                    </button>
+                    <div id="more-menu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-100 py-1.5 z-50 animate-fade-in">
+                        <button onclick="openImportModal(); toggleMoreMenu()" class="admin-only sm:hidden w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                            <i data-lucide="file-spreadsheet" class="w-4 h-4 text-sky-600"></i>
+                            <span>匯入 Excel / JSON</span>
+                        </button>
+                        <button onclick="downloadScheduleJSON(allCourses); toggleMoreMenu()" class="admin-only md:hidden w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                            <i data-lucide="file-json" class="w-4 h-4 text-indigo-600"></i>
+                            <span>下載 schedule.json</span>
+                        </button>
+                        <button onclick="openJsonSampleModal(); toggleMoreMenu()" class="admin-only w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                            <i data-lucide="code-2" class="w-4 h-4 text-violet-600"></i>
+                            <span>查看 schedule.json 範例</span>
+                        </button>
+                        <button onclick="exportFilteredICS(); toggleMoreMenu()" class="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                            <i data-lucide="calendar-plus" class="w-4 h-4 text-sky-600"></i>
+                            <span>匯出篩選課表 (.ics)</span>
+                        </button>
+                        <button onclick="exportExcel(); toggleMoreMenu()" class="w-full px-4 py-2.5 text-left text-sm text-slate-700 hover:bg-slate-50 flex items-center gap-2.5">
+                            <i data-lucide="download" class="w-4 h-4 text-blue-600"></i>
+                            <span>下載 Excel 課表 (.xlsx)</span>
+                        </button>
+                        <div class="admin-only my-1 border-t border-slate-100"></div>
+                        <button onclick="confirmResetDefault(); toggleMoreMenu()" class="admin-only w-full px-4 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50 flex items-center gap-2.5">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            <span>還原預設 114-2 課表</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 科別快速篩選膠囊 -->
+        <div class="max-w-5xl mx-auto px-4 pb-2.5 pt-1 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <button onclick="setFilter('dept', 'ALL_ITEMS')" data-dept="ALL_ITEMS" class="dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-slate-800 text-white shadow-xs">
+                全部課程
+            </button>
+            <button onclick="setFilter('dept', 'ALL')" data-dept="ALL" class="dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">
+                ALL 全科共同
+            </button>
+            <button onclick="setFilter('dept', 'RAD')" data-dept="RAD" class="dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100">
+                RAD 診斷科
+            </button>
+            <button onclick="setFilter('dept', 'RT')" data-dept="RT" class="dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100">
+                RT 放射腫瘤科
+            </button>
+            <button onclick="setFilter('dept', 'NM')" data-dept="NM" class="dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
+                NM 核子醫學科
+            </button>
+        </div>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="max-w-5xl mx-auto px-4 pt-4 space-y-4">
+
+        <!-- 📅 本週課程專區 -->
+        <section id="this-week-section" class="bg-gradient-to-br from-sky-50 via-white to-blue-50/70 rounded-2xl p-4 sm:p-5 border border-sky-200/80 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-xs">
+                        <i data-lucide="calendar-days" class="w-4 h-4"></i>
+                    </span>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h2 id="this-week-title" class="text-sm sm:text-base font-bold text-slate-900">📅 本週課程</h2>
+                            <span id="this-week-badge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-100 text-sky-800">計算中...</span>
+                        </div>
+                        <p id="this-week-subtitle" class="text-xs text-slate-500">自動比對系統當週（週一至週日）排程</p>
+                    </div>
+                </div>
+
+                <div id="this-week-actions" class="flex items-center gap-2">
+                    <button id="toggle-nearest-week-btn" onclick="toggleNearestWeekPreview()" class="hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-white text-sky-700 border border-sky-200 hover:bg-sky-50 shadow-2xs transition-all">
+                        查看最近一週有課時段
+                    </button>
+                    <button onclick="scrollToFullSchedule()" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-slate-800 text-white hover:bg-slate-900 transition-all">
+                        查看全部課程
+                    </button>
+                </div>
+            </div>
+
+            <div id="this-week-content"></div>
+        </section>
+
+        <!-- 搜尋與進階篩選卡片 -->
+        <section id="filter-section" class="bg-white rounded-2xl p-3.5 sm:p-4 shadow-xs border border-slate-200/80 space-y-3">
+            <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="search-input" oninput="handleSearch(this.value)" placeholder="搜尋課程名稱、講師全名、類別..." class="w-full pl-10 pr-9 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500 transition-all">
+                    <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                    </button>
+                </div>
+
+                <div class="flex gap-2">
+                    <div class="relative flex-1 sm:w-40">
+                        <select id="month-select" onchange="setFilter('month', this.value)" class="w-full appearance-none pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+                            <option value="ALL">所有月份 / 排程</option>
+                            <option value="02">2026年 2月</option>
+                            <option value="03">2026年 3月</option>
+                            <option value="04">2026年 4月</option>
+                            <option value="05">2026年 5月</option>
+                            <option value="06">2026年 6月</option>
+                            <option value="07">2026年 7月</option>
+                            <option value="08">2026年 8月</option>
+                            <option value="UNDATED">待排程 / 無日期</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <div class="relative flex-1 sm:w-36">
+                        <select id="mode-select" onchange="setFilter('mode', this.value)" class="w-full appearance-none pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+                            <option value="ALL">全部方式</option>
+                            <option value="實體">實體授課</option>
+                            <option value="影音">影音課程</option>
+                            <option value="UNDATED">待定日期</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-0.5">
+                <span class="text-xs text-slate-400 shrink-0">快速篩選：</span>
+                <button onclick="toggleTagFilter('prePostTest')" id="tag-prePostTest" class="tag-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all whitespace-nowrap flex items-center gap-1">
+                    <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i> 需前後測
+                </button>
+                <button onclick="toggleTagFilter('hasVideo')" id="tag-hasVideo" class="tag-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all whitespace-nowrap flex items-center gap-1">
+                    <i data-lucide="video" class="w-3.5 h-3.5"></i> 有影音檔
+                </button>
+                <button onclick="toggleTagFilter('examOrOsce')" id="tag-examOrOsce" class="tag-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all whitespace-nowrap flex items-center gap-1">
+                    <i data-lucide="award" class="w-3.5 h-3.5"></i> 測驗 / OSCE / 讀書會
+                </button>
+                <button onclick="resetAllFilters()" id="reset-filters-btn" class="hidden px-2.5 py-1 rounded-lg text-xs font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 transition-all whitespace-nowrap ml-auto">
+                    清除篩選
+                </button>
+            </div>
+        </section>
+
+        <!-- 統計摘要列 -->
+        <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+            <div class="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 font-medium">符合篩選堂數</p>
+                    <p id="stat-total" class="text-lg sm:text-2xl font-bold text-slate-800 mt-0.5">0</p>
+                </div>
+                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                    <i data-lucide="book-open" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 font-medium">需完成前後測</p>
+                    <p id="stat-prepost" class="text-lg sm:text-2xl font-bold text-rose-600 mt-0.5">0</p>
+                </div>
+                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <i data-lucide="clipboard-check" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </div>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                <div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 font-medium">測驗與評量</p>
+                    <p id="stat-exams" class="text-lg sm:text-2xl font-bold text-amber-600 mt-0.5">0</p>
+                </div>
+                <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                    <i data-lucide="graduation-cap" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+                </div>
+            </div>
+        </section>
+
+        <!-- 課程時間軸清單容器 -->
+        <section id="schedule-container" class="space-y-6"></section>
+
+    </main>
+
+    <!-- 彈窗 1：課程詳情 Modal -->
+    <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+        <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <div class="flex items-center gap-2">
+                    <span id="modal-dept-badge" class="px-2.5 py-1 rounded-lg text-xs font-bold">RAD</span>
+                    <span id="modal-type-badge" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-200/70 text-slate-700">基礎</span>
+                </div>
+                <button onclick="closeDetailModal()" class="p-1.5 rounded-full hover:bg-slate-200/70 text-slate-500 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            
+            <div class="p-5 sm:p-6 overflow-y-auto space-y-4">
+                <h2 id="modal-title" class="text-lg sm:text-xl font-bold text-slate-900 leading-snug">課程名稱</h2>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-sm">
+                    <div class="flex items-start gap-2.5">
+                        <i data-lucide="calendar" class="w-4 h-4 text-sky-600 mt-0.5 shrink-0"></i>
+                        <div>
+                            <p class="text-xs text-slate-400">上課日期</p>
+                            <p id="modal-date" class="font-semibold text-slate-800">2026-02-23 (一)</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2.5">
+                        <i data-lucide="clock" class="w-4 h-4 text-sky-600 mt-0.5 shrink-0"></i>
+                        <div>
+                            <p class="text-xs text-slate-400">課程時間</p>
+                            <p id="modal-time" class="font-semibold text-slate-800">0900-1700</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2.5 sm:col-span-2">
+                        <i data-lucide="user" class="w-4 h-4 text-sky-600 mt-0.5 shrink-0"></i>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-xs text-slate-400">授課講師（全名/職稱）</p>
+                            <p id="modal-instructor" class="font-semibold text-slate-800 break-words">鄭于吟 總技師</p>
+                        </div>
+                    </div>
+                    <div class="flex items-start gap-2.5 sm:col-span-2">
+                        <i data-lucide="map-pin" class="w-4 h-4 text-sky-600 mt-0.5 shrink-0"></i>
+                        <div>
+                            <p class="text-xs text-slate-400">授課方式</p>
+                            <p id="modal-method" class="font-semibold text-slate-800">實體</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <div id="modal-prepost-box" class="flex-1 min-w-[140px] p-3 rounded-xl border flex items-center gap-2.5">
+                        <i data-lucide="file-check-2" class="w-5 h-5 shrink-0"></i>
+                        <div>
+                            <p class="text-xs opacity-80">課前後測驗</p>
+                            <p id="modal-prepost-text" class="text-sm font-bold">需完成前後測</p>
+                        </div>
+                    </div>
+                    <div id="modal-video-box" class="flex-1 min-w-[140px] p-3 rounded-xl border flex items-center gap-2.5">
+                        <i data-lucide="video" class="w-5 h-5 shrink-0"></i>
+                        <div>
+                            <p class="text-xs opacity-80">數位學習影音</p>
+                            <p id="modal-video-text" class="text-sm font-bold">有影音檔</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap gap-2">
+                <button id="modal-ics-btn" class="flex-1 min-w-[160px] py-2.5 px-4 bg-sky-600 hover:bg-sky-700 active:scale-98 text-white text-sm font-semibold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    <span>加入行事曆 (.ics)</span>
+                </button>
+                <button id="modal-edit-btn" class="admin-only py-2.5 px-3.5 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                    <span>修改</span>
+                </button>
+                <button id="modal-delete-btn" class="admin-only py-2.5 px-3.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-sm font-semibold rounded-xl flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span>刪除</span>
+                </button>
+                <button onclick="closeDetailModal()" class="py-2.5 px-4 bg-white hover:bg-slate-100 text-slate-700 text-sm font-medium rounded-xl border border-slate-200 transition-all">
+                    關閉
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 2：新增 / 修改課程表單 Modal -->
+    <div id="course-form-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
+        <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+            <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center">
+                        <i data-lucide="edit-3" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="form-modal-title" class="font-bold text-slate-900">新增課程</h3>
+                        <p class="text-xs text-slate-500">可輸入完整講師全名與職稱，儲存後可一鍵下載 schedule.json 更新至 GitHub</p>
+                    </div>
+                </div>
+                <button onclick="closeCourseFormModal()" class="p-1.5 rounded-full hover:bg-slate-200/70 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="course-form" onsubmit="saveCourseForm(event)" class="p-5 overflow-y-auto space-y-4 text-sm">
+                <input type="hidden" id="form-course-id">
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">課程名稱 <span class="text-rose-500">*</span></label>
+                    <input type="text" id="form-name" required placeholder="例如：診斷科輻防環境介紹" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">授課講師（可自由輸入全名與職稱）</label>
+                    <input type="text" id="form-instructor" list="instructor-suggestions" placeholder="例如：鄭于吟 總技師、陳保宏 放射師（無字數限制）" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                    <datalist id="instructor-suggestions"></datalist>
+                    <p class="text-[11px] text-slate-400 mt-1">💡 可直接打字輸入完整全名與職稱，或從下拉建議中點選</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">上課日期（留空代表待定/線上）</label>
+                        <div class="flex gap-1.5">
+                            <input type="date" id="form-date" onchange="autoFillWeekdayFromDate()" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                            <button type="button" onclick="clearFormDate()" class="px-2.5 py-2 text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl" title="清除日期設為待定">待定</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">星期（依 Excel 格式 2=週一 ~ 7=週六）</label>
+                        <select id="form-weekday" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                            <option value="">（無 / 待定）</option>
+                            <option value="2">週一 (2)</option>
+                            <option value="3">週二 (3)</option>
+                            <option value="4">週三 (4)</option>
+                            <option value="5">週四 (5)</option>
+                            <option value="6">週五 (6)</option>
+                            <option value="7">週六 (7)</option>
+                            <option value="1">週日 (1)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">課程時間</label>
+                        <input type="text" id="form-time" placeholder="例如：1600-1700 或 0900-1700" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">科別</label>
+                        <input type="text" id="form-dept" list="dept-suggestions" placeholder="ALL / RAD / RT / NM" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                        <datalist id="dept-suggestions">
+                            <option value="ALL">ALL（全科共同）</option>
+                            <option value="RAD">RAD（診斷科）</option>
+                            <option value="RT">RT（放射腫瘤科）</option>
+                            <option value="NM">NM（核子醫學科）</option>
+                        </datalist>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">類別</label>
+                        <input type="text" id="form-category" list="category-suggestions" placeholder="例如：基礎、CT、MRI、測驗、讀書會" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                        <datalist id="category-suggestions">
+                            <option value="基礎">
+                            <option value="基礎(翻轉)">
+                            <option value="CT">
+                            <option value="MRI">
+                            <option value="US">
+                            <option value="RT">
+                            <option value="NM">
+                            <option value="測驗">
+                            <option value="讀書會">
+                            <option value="月會">
+                            <option value="專題">
+                        </datalist>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">上課方式</label>
+                        <select id="form-mode" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                            <option value="實體">實體</option>
+                            <option value="影音">影音</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">有無影音檔</label>
+                        <select id="form-video" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                            <option value="">無</option>
+                            <option value="有">有</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">有無前後測</label>
+                        <select id="form-test" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-500 focus:bg-white">
+                            <option value="">無</option>
+                            <option value="有">有</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                    <button type="button" onclick="closeCourseFormModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100">
+                        取消
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 hover:bg-sky-700 text-white shadow-xs transition-all">
+                        儲存課程
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 彈窗 3：確認 Modal -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+        <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl p-6 space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div class="text-center space-y-1.5">
+                <h3 id="confirm-title" class="text-base font-bold text-slate-900">確定要刪除此課程嗎？</h3>
+                <p id="confirm-desc" class="text-xs text-slate-500 leading-relaxed">刪除後將從本機課表中移除。</p>
+            </div>
+            <div class="flex gap-2 pt-2">
+                <button onclick="closeConfirmModal()" class="flex-1 py-2.5 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors">
+                    取消
+                </button>
+                <button id="confirm-exec-btn" class="flex-1 py-2.5 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition-colors">
+                    確定執行
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 4：分享學生唯讀版 Modal -->
+    <div id="share-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center">
+                        <i data-lucide="shield-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900">分享「學生唯讀版」課表</h3>
+                        <p class="text-xs text-slate-600">學生開啟後僅能查詢與加入行事曆，完全無法修改或刪除</p>
+                    </div>
+                </div>
+                <button onclick="closeShareModal()" class="p-1.5 rounded-full hover:bg-slate-200/70 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <div class="p-4 rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/40 space-y-2.5">
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">推薦方式 1 · LINE 群組直接傳送</span>
+                    <h4 class="text-sm font-bold text-slate-900">一鍵下載「學生唯讀版 HTML 檔」</h4>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        系統會將目前<strong>最新編輯過的全部課程資料</strong>打包進一個獨立網頁檔，並<strong>永久鎖定為唯讀模式</strong>。直接將檔案傳至學生 LINE 群組或上傳雲端硬碟，學生用手機瀏覽器點開即可查詢，絕無修改按鈕。
+                    </p>
+                    <button onclick="exportReadOnlyHTML()" class="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white text-sm font-semibold rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        <span>下載學生唯讀版課表 (.html)</span>
+                    </button>
+                </div>
+
+                <div class="p-4 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5">
+                    <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">方式 2 · 網頁伺服器網址分享</span>
+                    <h4 class="text-sm font-bold text-slate-900">複製唯讀模式連結 (<code class="text-sky-700">?mode=view</code>)</h4>
+                    <p class="text-xs text-slate-500">若您將此網頁部署在 GitHub Pages，分享此連結給學生開啟時會自動隱藏所有編輯與刪除功能。</p>
+                    <div class="flex gap-2">
+                        <input type="text" id="readonly-url-input" readonly class="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-600 select-all">
+                        <button onclick="copyReadOnlyUrl()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold rounded-xl shrink-0 flex items-center gap-1.5">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>複製連結</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+                <button onclick="closeShareModal()" class="px-5 py-2 rounded-xl text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">
+                    完成
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 5：Excel (.xlsx/.xls) 與 JSON (.json) 匯入 Modal -->
+    <div id="import-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+        <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                        <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900">匯入 Excel / JSON 課程表</h3>
+                        <p class="text-xs text-slate-500">支援 .xlsx / .xls 與 .json 檔案匯入</p>
+                    </div>
+                </div>
+                <button onclick="closeImportModal()" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4">
+                <label id="drop-zone" class="border-2 border-dashed border-sky-300 hover:border-sky-500 bg-sky-50/40 hover:bg-sky-50/80 rounded-2xl p-6 flex flex-col items-center justify-center text-center cursor-pointer transition-all">
+                    <input type="file" id="excel-file-input" accept=".xlsx,.xls,.json" class="hidden" onchange="handleFileSelect(event)">
+                    <div class="w-12 h-12 rounded-full bg-white shadow-xs text-sky-600 flex items-center justify-center mb-3">
+                        <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+                    </div>
+                    <p class="text-sm font-semibold text-slate-800">點擊選取檔案，或將 Excel / JSON 拖曳至此</p>
+                    <p class="text-xs text-slate-500 mt-1">自動偵測工作表、日期序列值、合併儲存格與完整講師全名</p>
+                </label>
+
+                <div id="sheet-selector-box" class="hidden space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-sky-700 flex items-center gap-1">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                            <span id="loaded-filename">檔案已讀取</span>
+                        </span>
+                    </div>
+                    <div id="sheet-select-wrapper">
+                        <label class="block text-xs font-medium text-slate-700 mb-1">請選擇要匯入的工作表 (Sheet)：</label>
+                        <select id="sheet-select" onchange="previewSelectedSheet()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">匯入模式：</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer text-xs font-medium">
+                                <input type="radio" name="import-mode" value="replace" checked class="text-sky-600">
+                                <span>覆蓋現有課表</span>
+                            </label>
+                            <label class="flex items-center gap-2 p-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer text-xs font-medium">
+                                <input type="radio" name="import-mode" value="merge" class="text-sky-600">
+                                <span>合併新增至現有課表</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div id="sheet-preview-msg" class="text-xs text-slate-600 bg-white p-2.5 rounded-xl border border-slate-200/80">
+                        正在分析檔案內容...
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button onclick="closeImportModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition-colors">
+                    取消
+                </button>
+                <button id="confirm-import-btn" onclick="confirmImportSheet()" disabled class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-sky-600 text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-sky-700 transition-all shadow-xs">
+                    確認匯入課表
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 彈窗 6：schedule.json 範例與 GitHub 同步說明 Modal -->
+    <div id="json-sample-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 animate-fade-in">
+        <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-violet-50/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-violet-600 text-white flex items-center justify-center">
+                        <i data-lucide="file-json" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-slate-900">外部資料檔 <code>schedule.json</code> 範例與更新方式</h3>
+                        <p class="text-xs text-slate-600">將此 JSON 存為 <code>schedule.json</code> 放於 GitHub 倉庫根目錄，即可與網頁分離維護</p>
+                    </div>
+                </div>
+                <button onclick="closeJsonSampleModal()" class="p-1.5 rounded-full hover:bg-slate-200/70 text-slate-500">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3 rounded-2xl border border-slate-200 text-xs">
+                    <span class="text-slate-600">
+                        內建預設含完整 <strong>91 筆</strong> <code>114-2 課程</code> 資料。修改後可點右側按鈕下載或複製最新版本。
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="copySampleJSON()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-semibold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>一鍵複製 JSON</span>
+                        </button>
+                        <button onclick="downloadScheduleJSON(DEFAULT_COURSES, 'schedule.json')" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold flex items-center gap-1.5 transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            <span>下載預設 schedule.json</span>
+                        </button>
+                    </div>
+                </div>
+
+                <pre id="json-sample-code" class="bg-slate-900 text-slate-100 text-xs p-4 rounded-2xl overflow-x-auto max-h-[42vh] leading-relaxed font-mono select-all"></pre>
+            </div>
+
+            <div class="p-4 border-t border-slate-100 bg-slate-50 flex justify-end">
+                <button onclick="closeJsonSampleModal()" class="px-5 py-2 rounded-xl text-sm font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100">
+                    關閉
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知訊息框 -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col gap-2 w-max max-w-[90vw]"></div>
+
+    <script>
+        // ==========================================
+        // 1. 唯讀模式鎖定旗標
+        // ==========================================
+        const FORCE_READONLY = false;
+
+        // ==========================================
+        // 2. 預設內建資料：114學年度第2學期實習生課程表 (完整 91 筆)
+        // ==========================================
+        const DEFAULT_COURSES = [
+            { id: 1, date: "2026-02-23", weekday: "2", time: "0900-1700", name: "學前說明會", instructor: "各點別指導老師", dept: "ALL", category: "學前", mode: "實體", video: "", test: "" },
+            { id: 2, date: "2026-02-23", weekday: "2", time: "1100-1200", name: "診斷科輻防環境介紹", instructor: "鄭于吟 總技師", dept: "RAD", category: "基礎", mode: "實體", video: "", test: "" },
+            { id: 3, date: "2026-02-24", weekday: "3", time: "1650-1800", name: "放腫科輻射安全及工作環境介紹", instructor: "蘇啟文 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 4, date: "2026-02-25", weekday: "4", time: "1500-1600", name: "核醫環境介紹及輻射防護", instructor: "張家豪 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 5, date: "2026-02-25", weekday: "4", time: "1650-1800", name: "模具製作&電腦斷層模擬定位與品保(翻轉教學)", instructor: "蘇啟文 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 6, date: "2026-03-02", weekday: "2", time: "1500-1600", name: "我的實習生活，從'心'開始", instructor: "張紫綺 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 7, date: "2026-03-03", weekday: "3", time: "1650-1800", name: "直線加速器簡介", instructor: "李昕薇 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 8, date: "2026-03-04", weekday: "4", time: "1300-1500", name: "基本救命術(BLS)及AED簡易操作教學(翻轉)", instructor: "莊美玲 小組長", dept: "RAD", category: "基礎(翻轉)", mode: "實體", video: "", test: "有" },
+            { id: 9, date: "2026-03-04", weekday: "4", time: "1300-1500", name: "對比劑用藥安全(翻轉)", instructor: "莊美玲 小組長", dept: "RAD", category: "基礎(翻轉)", mode: "實體", video: "", test: "有" },
+            { id: 10, date: "2026-03-06", weekday: "6", time: "1600-1700", name: "磁場安全(翻轉教學)__B1 MRI", instructor: "吳惠貞 放射師", dept: "RAD", category: "基礎(翻轉)", mode: "實體", video: "有", test: "有" },
+            { id: 11, date: "2026-03-09", weekday: "2", time: "0800-0900", name: "輻防課程(1)-以輻射法規探討公眾場域的輻射分布", instructor: "徐暐程 放射師", dept: "RAD", category: "基礎(翻轉)", mode: "實體", video: "", test: "" },
+            { id: 12, date: "2026-03-09", weekday: "2", time: "1030-1200", name: "洗手時機及感染管控(翻轉)", instructor: "謝佳穎 組長", dept: "RAD", category: "基礎(翻轉)", mode: "實體", video: "有", test: "有" },
+            { id: 13, date: "2026-03-10", weekday: "3", time: "1650-1800", name: "放射治療現況與未來", instructor: "周家卉 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 14, date: "2026-03-11", weekday: "4", time: "1600-1700", name: "頭部CT簡介", instructor: "劉謙宏 放射師", dept: "RAD", category: "CT", mode: "實體", video: "", test: "" },
+            { id: 15, date: "2026-03-12", weekday: "5", time: "1500-1600", name: "移床安全", instructor: "高靜怡 放射師", dept: "RAD", category: "基礎", mode: "實體", video: "", test: "有" },
+            { id: 16, date: "2026-03-16", weekday: "2", time: "1500-1600", name: "正子檢查介紹", instructor: "楊子毅 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 17, date: "2026-03-17", weekday: "3", time: "1400-1500", name: "侵入性超音波檢查及檢體處理(翻-臨床技能中心)", instructor: "吳宜靜 放射師", dept: "RAD", category: "US(翻轉)", mode: "實體", video: "", test: "有" },
+            { id: 18, date: "2026-03-18", weekday: "4", time: "0800-0900", name: "輻射生物學", instructor: "謝禮存 醫師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 19, date: "2026-03-19", weekday: "5", time: "1000-1100", name: "遠隔治療技術", instructor: "陳佳群 醫師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 20, date: "2026-03-19", weekday: "5", time: "1600-1700", name: "放射檢查之醫病溝通", instructor: "黃偉嘉 放射師", dept: "RAD", category: "基礎", mode: "實體", video: "", test: "" },
+            { id: 21, date: "2026-03-24", weekday: "3", time: "1500-1600", name: "第一次期中測驗", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 22, date: "2026-03-24", weekday: "3", time: "1600-1630", name: "第一次月會(暫)", instructor: "診斷科導師", dept: "RAD", category: "月會", mode: "實體", video: "", test: "" },
+            { id: 23, date: "2026-03-25", weekday: "4", time: "1650-1800", name: "IGRT治療技術", instructor: "盧盈真 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 24, date: "2026-03-26", weekday: "5", time: "1650-1800", name: "Varian Edge介紹", instructor: "楊淑琴 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 25, date: "2026-03-27", weekday: "6", time: "1650-1800", name: "呼吸調控放射治療", instructor: "楊萍 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 26, date: "2026-03-30", weekday: "2", time: "1500-1600", name: "傳統核醫常見檢查", instructor: "張家豪 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 27, date: "2026-04-01", weekday: "4", time: "1300-1400", name: "期中考", instructor: "放腫指導老師", dept: "RT", category: "RT測驗", mode: "實體", video: "", test: "" },
+            { id: 28, date: "2026-04-01", weekday: "4", time: "1300-1400", name: "讀書會", instructor: "放腫指導老師", dept: "RT", category: "RT讀書會", mode: "實體", video: "", test: "" },
+            { id: 29, date: "2026-04-07", weekday: "3", time: "1650-1800", name: "光子與電子的治療應用", instructor: "鄭麒庭 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 30, date: "2026-04-08", weekday: "4", time: "1300-1430", name: "第一次讀書會", instructor: "診斷科導師", dept: "RAD", category: "讀書會", mode: "實體", video: "", test: "" },
+            { id: 31, date: "2026-04-09", weekday: "5", time: "1600-1700", name: "乳房攝影非年度品保課程與實作(翻轉)", instructor: "郭麗君 放射師", dept: "RAD", category: "MG(實作)", mode: "實體", video: "有", test: "有" },
+            { id: 32, date: "2026-04-13", weekday: "2", time: "1500-1600", name: "放射免疫分析(影音教學)", instructor: "楊子毅 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 33, date: "2026-04-14", weekday: "3", time: "1100-1200", name: "近接治療技術", instructor: "李淞維主任", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 34, date: "2026-04-15", weekday: "4", time: "1650-1800", name: "放射治療國考題解析", instructor: "蘇佩貞 放射師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 35, date: "2026-04-15", weekday: "4", time: "0830-0930", name: "CT品保課程與實作", instructor: "陳純真 放射師", dept: "RAD", category: "CT(實作)", mode: "實體", video: "", test: "有" },
+            { id: 36, date: "2026-04-16", weekday: "5", time: "1650-1800", name: "直線加速器品質保證", instructor: "李哲暐 物理師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 37, date: "2026-04-21", weekday: "3", time: "1500-1600", name: "CT原理(翻轉)", instructor: "涂聖敏 放射師", dept: "RAD", category: "CT", mode: "實體", video: "", test: "有" },
+            { id: 38, date: "2026-04-22", weekday: "4", time: "1650-1800", name: "病患照護", instructor: "陳乃菁 護理師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 39, date: "2026-04-23", weekday: "5", time: "1650-1800", name: "近接治療機品質保證", instructor: "李哲暐 物理師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 40, date: "2026-04-27", weekday: "2", time: "1530-1630", name: "期中測驗", instructor: "楊子毅 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 41, date: "2026-04-28", weekday: "3", time: "1650-1800", name: "VMAT，IMRT治療技術", instructor: "蔡婷宇 物理師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 42, date: "2026-04-29", weekday: "4", time: "1400-1500", name: "急診x光替代性擺位(翻轉)", instructor: "黃律運 放射師", dept: "RAD", category: "OPD(翻轉)", mode: "實體", video: "", test: "" },
+            { id: 43, date: "2026-04-30", weekday: "5", time: "1650-1800", name: "光子及電子治療原理及計算", instructor: "葉詩穎 物理師", dept: "RT", category: "RT", mode: "實體", video: "", test: "" },
+            { id: 44, date: "2026-05-05", weekday: "3", time: "1600-1700", name: "第二次期中測驗", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 45, date: "2026-05-06", weekday: "4", time: "1300-1400", name: "期末考", instructor: "放腫指導老師", dept: "RT", category: "RT測驗", mode: "實體", video: "", test: "" },
+            { id: 46, date: "2026-05-06", weekday: "4", time: "1300-1400", name: "讀書會", instructor: "放腫指導老師", dept: "RT", category: "RT讀書會", mode: "實體", video: "", test: "" },
+            { id: 47, date: "2026-05-11", weekday: "2", time: "1630-1730", name: "I.V.P.檢查介紹(翻轉)", instructor: "高靜怡 放射師", dept: "RAD", category: "I.V.P.", mode: "實體", video: "有", test: "有" },
+            { id: 48, date: "2026-05-13", weekday: "4", time: "1600-1700", name: "第二次讀書會", instructor: "診斷科導師", dept: "RAD", category: "讀書會", mode: "實體", video: "", test: "" },
+            { id: 49, date: "2026-05-14", weekday: "5", time: "0830-0930", name: "心臟電腦斷層介紹", instructor: "葉明月 放射師", dept: "RAD", category: "CT", mode: "實體", video: "", test: "" },
+            { id: 50, date: "2026-05-14", weekday: "5", time: "1600-1700", name: "期刊論文電子資源(翻轉)", instructor: "柯凱勛 放射師", dept: "RAD", category: "讀書會", mode: "實體", video: "", test: "" },
+            { id: 51, date: "2026-05-19", weekday: "3", time: "1100-1600", name: "Portable感控模擬訓練(臨床訓練中心)(中間午休)", instructor: "黃律運 放射師", dept: "RAD", category: "Portable", mode: "實體", video: "有", test: "" },
+            { id: 52, date: "2026-05-21", weekday: "5", time: "1500-1600", name: "第三次期中測驗", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 53, date: "2026-05-21", weekday: "5", time: "1600-1630", name: "第二次月會(暫)", instructor: "診斷科導師", dept: "RAD", category: "月會", mode: "實體", video: "", test: "" },
+            { id: 54, date: "2026-05-25", weekday: "2", time: "1500-1600", name: "讀書會", instructor: "楊子毅 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 55, date: "2026-06-02", weekday: "3", time: "0900-1000", name: "診斷性血管攝影操作程序及技術介紹", instructor: "陳成諒 放射師", dept: "RAD", category: "Angio", mode: "實體", video: "", test: "" },
+            { id: 56, date: "2026-06-03", weekday: "4", time: "1300-1400", name: "CT Artifact", instructor: "簡照峯 放射師", dept: "RAD", category: "CT", mode: "實體", video: "", test: "有" },
+            { id: 57, date: "2026-06-04", weekday: "5", time: "0900-1000", name: "透視品保課程與實作", instructor: "林宏吉 放射師", dept: "RAD", category: "特殊", mode: "實體", video: "", test: "" },
+            { id: 58, date: "2026-06-09", weekday: "3", time: "1530-1630", name: "第三次讀書會(小專題報告)", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 59, date: "2026-06-10", weekday: "4", time: "1300-1400", name: "Q片複習課", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 60, date: "2026-06-12", weekday: "6", time: "1630-1730", name: "乳房診斷式攝影及乳房病灶", instructor: "曾千純 放射師", dept: "RAD", category: "MG", mode: "實體", video: "有", test: "有" },
+            { id: 61, date: "2026-06-15", weekday: "2", time: "1530-1630", name: "期末測驗", instructor: "楊子毅 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 62, date: "2026-06-16", weekday: "3", time: "1630-1730", name: "骨質密度檢查介紹(翻轉)", instructor: "陳瑋茹 放射師", dept: "RAD", category: "BMD", mode: "實體", video: "", test: "有" },
+            { id: 63, date: "2026-06-30", weekday: "3", time: "1530-1610", name: "X光品保課程與實作", instructor: "謝復順 放射師", dept: "RAD", category: "OPD", mode: "實體", video: "", test: "" },
+            { id: 64, date: "2026-07-06", weekday: "2", time: "1500-1600", name: "專題報告", instructor: "楊子毅 放射師", dept: "NM", category: "NM", mode: "實體", video: "有", test: "有" },
+            { id: 65, date: "2026-07-14", weekday: "3", time: "0930-1030", name: "非侵入性特殊攝影檢查操作程序及技術介紹", instructor: "陳彥宏 放射師", dept: "RAD", category: "特殊", mode: "實體", video: "", test: "有" },
+            { id: 66, date: "2026-07-16", weekday: "5", time: "1600-1700", name: "期末專題發表", instructor: "診斷科導師", dept: "RAD", category: "專題", mode: "實體", video: "", test: "" },
+            { id: 67, date: "2026-07-21", weekday: "3", time: "1600-1630", name: "Q片複習(電腦教室)", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 68, date: "2026-07-22", weekday: "4", time: "0830-0930", name: "侵入性特殊攝影檢查操作程序及技術介紹", instructor: "陳玠享 放射師", dept: "RAD", category: "Angio", mode: "影音", video: "", test: "有" },
+            { id: 69, date: "2026-07-23", weekday: "5", time: "1630-1700", name: "Q片複習(電腦教室)", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 70, date: "2026-07-28", weekday: "3", time: "1630-1700", name: "Q片複習(電腦教室)", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 71, date: "2026-07-30", weekday: "5", time: "1300-1400", name: "期末測驗", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 72, date: "2026-08-05", weekday: "4", time: "1530-1700", name: "MRI影像品質調控與實作(翻轉)", instructor: "黃庭郁 放射師", dept: "RAD", category: "MRI(實作)", mode: "實體", video: "", test: "有" },
+            { id: 73, date: "2026-08-29", weekday: "7", time: "1000-1300", name: "OSCE", instructor: "診斷科導師", dept: "RAD", category: "測驗", mode: "實體", video: "", test: "" },
+            { id: 74, date: "", weekday: "", time: "", name: "腹部超音波(翻轉)", instructor: "黃雅珍 放射師", dept: "RAD", category: "US", mode: "實體", video: "", test: "有" },
+            { id: 75, date: "", weekday: "", time: "", name: "頭部特殊擺位(翻轉)", instructor: "沈怡伶 放射師", dept: "RAD", category: "OPD(翻轉)", mode: "實體", video: "有", test: "" },
+            { id: 76, date: "", weekday: "", time: "", name: "超音波品保課程與實作", instructor: "洪世彥 放射師", dept: "RAD", category: "US(實作)", mode: "實體", video: "", test: "" },
+            { id: 77, date: "", weekday: "", time: "", name: "期末影片發表+醫病溝通心得分享", instructor: "診斷科導師", dept: "RAD", category: "專題", mode: "實體", video: "", test: "" },
+            { id: 78, date: "", weekday: "", time: "", name: "期末歡送宴", instructor: "", dept: "", category: "", mode: "", video: "", test: "" },
+            { id: 79, date: "", weekday: "", time: "", name: "PACS桌遊", instructor: "張維舜 放射師", dept: "RAD", category: "QC(實作)", mode: "實體", video: "", test: "" },
+            { id: 80, date: "", weekday: "7", time: "1610-1700", name: "影像討論會(全科)", instructor: "診斷科放射師", dept: "RAD", category: "RAD", mode: "實體", video: "", test: "" },
+            { id: 81, date: "", weekday: "7", time: "0800-0830", name: "影像討論會(全科)", instructor: "診斷科放射師", dept: "RAD", category: "RAD", mode: "實體", video: "", test: "" },
+            { id: 82, date: "", weekday: "7", time: "1600-1700", name: "影像討論會(全科)", instructor: "診斷科放射師", dept: "RAD", category: "RAD", mode: "實體", video: "", test: "" },
+            { id: 83, date: "", weekday: "7", time: "1610-1700", name: "影像討論會(全科)", instructor: "診斷科放射師", dept: "RAD", category: "RAD", mode: "實體", video: "", test: "" },
+            { id: 84, date: "", weekday: "7", time: "1600-1700", name: "感染管制與隔離衣穿脫實作（全科）", instructor: "診斷科放射師", dept: "RAD", category: "基礎", mode: "實體", video: "", test: "" },
+            { id: 85, date: "", weekday: "7", time: "1600-1700", name: "醫事放射師法規(翻轉)", instructor: "鄭于吟 總技師", dept: "RAD", category: "基礎", mode: "實體", video: "有", test: "有" },
+            { id: 86, date: "", weekday: "", time: "", name: "醫事專業倫理與兩性個案探討", instructor: "謝佳穎 組長", dept: "RAD", category: "基礎", mode: "影音", video: "", test: "有" },
+            { id: 87, date: "", weekday: "", time: "", name: "Routine擺位介紹(翻轉)", instructor: "沈怡伶 放射師", dept: "RAD", category: "OPD", mode: "影音", video: "", test: "" },
+            { id: 88, date: "", weekday: "", time: "", name: "超音波基本原理", instructor: "洪世彥 放射師", dept: "RAD", category: "US", mode: "影音", video: "", test: "" },
+            { id: 89, date: "", weekday: "", time: "", name: "MRI原理﹝上﹞操作程序及技術介紹", instructor: "黃郁達 放射師", dept: "RAD", category: "MRI", mode: "影音", video: "", test: "" },
+            { id: 90, date: "", weekday: "", time: "", name: "MRI原理﹝下﹞操作程序及技術介紹", instructor: "黃庭郁 放射師", dept: "RAD", category: "MRI", mode: "影音", video: "", test: "" },
+            { id: 91, date: "", weekday: "", time: "", name: "牙科X光簡介", instructor: "許芝菁 放射師", dept: "RAD", category: "牙科", mode: "影音", video: "", test: "" }
+        ];
+
+        // ==========================================
+        // 3. 應用程式狀態與資料來源管理
+        // ==========================================
+        const STORAGE_KEY = 'rad_intern_schedule_114_2_v3';
+        const TITLE_STORAGE_KEY = 'rad_intern_schedule_title_v3';
+
+        let isReadOnly = false;
+        let allCourses = [];
+        let dataSourceType = 'fallback'; // 'external-json' | 'local-storage' | 'embedded-default'
+        let showNearestWeekPreview = false;
+
+        // 匯入暫存狀態 (支援 Excel 與 JSON)
+        let importKind = 'none'; // 'excel' | 'json'
+        let currentWorkbook = null;
+        let parsedJsonCourses = [];
+        let currentFilename = '';
+
+        let filterState = {
+            dept: 'ALL_ITEMS',
+            month: 'ALL',
+            mode: 'ALL',
+            search: '',
+            tags: {
+                prePostTest: false,
+                hasVideo: false,
+                examOrOsce: false
+            }
+        };
+
+        function detectReadOnlyMode() {
+            if (FORCE_READONLY) return true;
+            const params = new URLSearchParams(window.location.search);
+            const mode = (params.get('mode') || '').toLowerCase();
+            const hash = (window.location.hash || '').toLowerCase();
+            return mode === 'view' || mode === 'readonly' || hash === '#readonly' || hash === '#view';
+        }
+
+        function applyModeUI() {
+            isReadOnly = detectReadOnlyMode();
+            const adminElements = document.querySelectorAll('.admin-only');
+            const modeBadge = document.getElementById('mode-badge');
+
+            if (isReadOnly) {
+                adminElements.forEach(el => el.classList.add('hidden'));
+                modeBadge.classList.remove('hidden');
+            } else {
+                adminElements.forEach(el => {
+                    if (!el.classList.contains('sm:flex') && !el.classList.contains('md:flex')) {
+                        el.classList.remove('hidden');
+                    }
+                });
+                modeBadge.classList.add('hidden');
+            }
+        }
+
+        function updateDataSourceBadge() {
+            const badge = document.getElementById('source-badge');
+            const badgeText = document.getElementById('source-badge-text');
+            if (!badge || !badgeText) return;
+
+            if (dataSourceType === 'external-json') {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+                badgeText.textContent = '外部 schedule.json';
+            } else if (dataSourceType === 'local-storage') {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-sky-50 text-sky-800 border border-sky-200';
+                badgeText.textContent = '內建/本機備援資料 (本機編輯)';
+            } else {
+                badge.className = 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200';
+                badgeText.textContent = '內建/本機備援資料';
+            }
+        }
+
+        function normalizeCourseArray(rawList) {
+            if (!Array.isArray(rawList)) return [];
+            return rawList
+                .filter(item => item && (item.name || item.課程名稱))
+                .map((item, idx) => ({
+                    id: Number(item.id) || (idx + 1),
+                    date: String(item.date ?? item.日期 ?? '').trim(),
+                    weekday: String(item.weekday ?? item.星期 ?? '').trim(),
+                    time: String(item.time ?? item.課程時間 ?? '').trim(),
+                    name: String(item.name ?? item.課程名稱 ?? '').trim(),
+                    instructor: String(item.instructor ?? item.講師 ?? '').trim(),
+                    dept: String(item.dept ?? item.科別 ?? '').trim().toUpperCase(),
+                    category: String(item.category ?? item.類別 ?? '').trim(),
+                    mode: String(item.mode ?? item.方式 ?? '').trim(),
+                    video: String(item.video ?? item.影音 ?? '').trim(),
+                    test: String(item.test ?? item.前後測 ?? '').trim()
+                }));
+        }
+
+        // 從外部 ./schedule.json 載入資料 (附帶快取破壞 ?v=...)
+        async function reloadExternalJSON(showFeedback = false) {
+            const cacheBuster = Date.now();
+            try {
+                const resp = await fetch(`./schedule.json?v=${cacheBuster}`, { cache: 'no-store' });
+                if (!resp.ok) {
+                    throw new Error(`HTTP ${resp.status}`);
+                }
+                const jsonData = await resp.json();
+                const list = Array.isArray(jsonData) ? jsonData : (jsonData.courses || jsonData.data || []);
+                const normalized = normalizeCourseArray(list);
+                if (normalized.length === 0) {
+                    throw new Error('JSON 陣列為空');
+                }
+
+                allCourses = normalized;
+                dataSourceType = 'external-json';
+                if (!isReadOnly) {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(allCourses));
+                }
+                refreshAllViews();
+                if (showFeedback) {
+                    showToast(`已重新載入外部 schedule.json（共 ${allCourses.length} 筆）`, 'success');
+                }
+            } catch (err) {
+                // 若在 file:// 協定或尚未建立 ./schedule.json，優雅退回本機儲存或內建預設資料
+                const savedData = localStorage.getItem(STORAGE_KEY);
+                if (!allCourses || allCourses.length === 0) {
+                    if (savedData) {
+                        try {
+                            const parsedSaved = normalizeCourseArray(JSON.parse(savedData));
+                            if (parsedSaved.length > 0) {
+                                allCourses = parsedSaved;
+                                dataSourceType = 'local-storage';
+                            } else {
+                                allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                                dataSourceType = 'embedded-default';
+                            }
+                        } catch (e) {
+                            allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                            dataSourceType = 'embedded-default';
+                        }
+                    } else {
+                        allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                        dataSourceType = 'embedded-default';
+                    }
+                } else if (dataSourceType === 'external-json') {
+                    dataSourceType = 'local-storage';
+                }
+
+                refreshAllViews();
+                if (showFeedback) {
+                    showToast('未偵測到外部 schedule.json，已使用內建/本機備援資料', 'info');
+                }
+            }
+        }
+
+        function getTodayStr() {
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function persistCourses() {
+            if (isReadOnly) return;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(allCourses));
+            if (dataSourceType === 'external-json') {
+                dataSourceType = 'local-storage';
+            }
+        }
+
+        async function initApp() {
+            isReadOnly = detectReadOnlyMode();
+
+            if (FORCE_READONLY) {
+                allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                dataSourceType = 'embedded-default';
+            } else {
+                const savedTitle = localStorage.getItem(TITLE_STORAGE_KEY);
+                if (savedTitle) {
+                    document.getElementById('app-title').textContent = savedTitle;
+                }
+                const savedData = localStorage.getItem(STORAGE_KEY);
+                if (savedData) {
+                    try {
+                        const parsed = normalizeCourseArray(JSON.parse(savedData));
+                        if (parsed.length > 0) {
+                            allCourses = parsed;
+                            dataSourceType = 'local-storage';
+                        } else {
+                            allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                            dataSourceType = 'embedded-default';
+                        }
+                    } catch (e) {
+                        allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                        dataSourceType = 'embedded-default';
+                    }
+                } else {
+                    allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                    dataSourceType = 'embedded-default';
+                }
+            }
+
+            setupDragAndDrop();
+            refreshAllViews();
+
+            // 嘗試讀取外部 ./schedule.json（若有提供則覆蓋為最新外部 JSON）
+            await reloadExternalJSON(false);
+        }
+
+        function refreshAllViews() {
+            renderThisWeekSection();
+            renderSchedule();
+            updateInstructorDatalist();
+            updateDataSourceBadge();
+            applyModeUI();
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4. 「本週課程」區塊邏輯
+        // ==========================================
+        function getWeekRange(baseDateStr) {
+            const [y, m, d] = baseDateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            const day = dt.getDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+
+            const monday = new Date(dt);
+            monday.setDate(dt.getDate() + diffToMonday);
+
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+
+            const fmt = (dateObj) => {
+                const yy = dateObj.getFullYear();
+                const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+                const dd = String(dateObj.getDate()).padStart(2, '0');
+                return `${yy}-${mm}-${dd}`;
+            };
+
+            const shortFmt = (dateObj) => {
+                const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+                const dd = String(dateObj.getDate()).padStart(2, '0');
+                return `${mm}/${dd}`;
+            };
+
+            return {
+                startStr: fmt(monday),
+                endStr: fmt(sunday),
+                label: `${shortFmt(monday)} - ${shortFmt(sunday)}`
+            };
+        }
+
+        function toggleNearestWeekPreview() {
+            showNearestWeekPreview = !showNearestWeekPreview;
+            renderThisWeekSection();
+            lucide.createIcons();
+        }
+
+        function scrollToFullSchedule() {
+            document.getElementById('filter-section').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function renderThisWeekSection() {
+            const todayStr = getTodayStr();
+            const currentWeek = getWeekRange(todayStr);
+
+            let weekCourses = allCourses.filter(c => {
+                return /^\d{4}-\d{2}-\d{2}$/.test(c.date) && c.date >= currentWeek.startStr && c.date <= currentWeek.endStr;
+            });
+            weekCourses.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+
+            const titleEl = document.getElementById('this-week-title');
+            const badgeEl = document.getElementById('this-week-badge');
+            const subtitleEl = document.getElementById('this-week-subtitle');
+            const contentEl = document.getElementById('this-week-content');
+            const toggleNearestBtn = document.getElementById('toggle-nearest-week-btn');
+
+            const datedCourses = allCourses
+                .filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c.date))
+                .sort((a, b) => a.date.localeCompare(b.date));
+
+            let nearestWeek = null;
+            let nearestCourses = [];
+            if (datedCourses.length > 0) {
+                const futureCourse = datedCourses.find(c => c.date >= todayStr) || datedCourses[0];
+                nearestWeek = getWeekRange(futureCourse.date);
+                nearestCourses = datedCourses
+                    .filter(c => c.date >= nearestWeek.startStr && c.date <= nearestWeek.endStr)
+                    .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+            }
+
+            if (weekCourses.length > 0) {
+                toggleNearestBtn.classList.add('hidden');
+                titleEl.textContent = `📅 本週課程 (${currentWeek.label})`;
+                badgeEl.textContent = `共 ${weekCourses.length} 堂`;
+                badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-600 text-white';
+                subtitleEl.textContent = `系統當週排程（${currentWeek.startStr} ~ ${currentWeek.endStr}）`;
+                contentEl.innerHTML = buildWeekCardsHtml(weekCourses, todayStr);
+            } else if (showNearestWeekPreview && nearestWeek && nearestCourses.length > 0) {
+                toggleNearestBtn.classList.remove('hidden');
+                toggleNearestBtn.textContent = '返回本週狀態';
+                titleEl.textContent = `📅 近期有課週次 (${nearestWeek.label})`;
+                badgeEl.textContent = `${nearestCourses.length} 堂課`;
+                badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-600 text-white';
+                subtitleEl.textContent = `學期最近一週排程預覽（${nearestWeek.startStr} ~ ${nearestWeek.endStr}）`;
+                contentEl.innerHTML = buildWeekCardsHtml(nearestCourses, todayStr);
+            } else {
+                titleEl.textContent = `📅 本週課程 (${currentWeek.label})`;
+                badgeEl.textContent = '本週無課';
+                badgeEl.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-600';
+                subtitleEl.textContent = `系統當週（${currentWeek.startStr} ~ ${currentWeek.endStr}）`;
+
+                if (nearestWeek && nearestCourses.length > 0) {
+                    toggleNearestBtn.classList.remove('hidden');
+                    toggleNearestBtn.textContent = `預覽最近一週 (${nearestWeek.label})`;
+                } else {
+                    toggleNearestBtn.classList.add('hidden');
+                }
+
+                contentEl.innerHTML = `
+                    <div class="bg-white/80 rounded-xl p-4 border border-sky-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
+                                <i data-lucide="coffee" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-bold text-slate-800">本週無排定實體課程</p>
+                                <p class="text-xs text-slate-500 mt-0.5">目前不在排課週次內，您可切換預覽最近一週課表，或於下方瀏覽全部 ${allCourses.length} 堂課程。</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function buildWeekCardsHtml(courses, todayStr) {
+            let html = `<div class="flex gap-3 overflow-x-auto pb-1 no-scrollbar snap-x">`;
+            courses.forEach(c => {
+                const isToday = c.date === todayStr;
+                const deptStyle = getDeptStyle(c.dept);
+                const weekdayLabel = formatWeekdayText(c.weekday, c.date);
+
+                html += `
+                    <div onclick="openDetailModal(${c.id})" class="snap-start shrink-0 w-[265px] sm:w-[290px] bg-white rounded-xl p-3.5 border ${isToday ? 'border-rose-400 ring-2 ring-rose-500/20' : 'border-slate-200/90'} shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-2.5">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <span class="text-xs font-bold ${isToday ? 'text-rose-600' : 'text-sky-700'}">
+                                    ${c.date.slice(5)} ${weekdayLabel} · ${c.time || '待定'}
+                                </span>
+                                ${isToday
+                                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">TODAY</span>`
+                                    : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold border ${deptStyle.badge}">${deptStyle.short}</span>`
+                                }
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">${c.name}</h3>
+                        </div>
+                        <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                            <span class="truncate font-medium text-slate-700">${c.instructor || '未指定講師'}</span>
+                            <span class="shrink-0 text-[11px] px-1.5 py-0.5 rounded bg-slate-100">${c.mode || '實體'}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            return html;
+        }
+
+        // ==========================================
+        // 5. 篩選與主課程清單渲染
+        // ==========================================
+        function formatWeekdayText(weekdayVal, dateStr) {
+            const map = { '1': '週日', '2': '週一', '3': '週二', '4': '週三', '5': '週四', '6': '週五', '7': '週六' };
+            if (weekdayVal && map[String(weekdayVal).trim()]) {
+                return `(${map[String(weekdayVal).trim()]})`;
+            }
+            if (weekdayVal) {
+                return `(週${String(weekdayVal).replace('週', '')})`;
+            }
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+                const [y, m, d] = dateStr.split('-').map(Number);
+                const days = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+                return `(${days[new Date(y, m - 1, d).getDay()]})`;
+            }
+            return '';
+        }
+
+        function getDeptStyle(dept) {
+            const d = (dept || '').toUpperCase().trim();
+            if (d === 'ALL' || d.includes('全')) {
+                return { badge: 'bg-indigo-100 text-indigo-700 border-indigo-200', border: 'border-l-indigo-500', label: 'ALL 全科', short: 'ALL' };
+            }
+            if (d.includes('RAD')) {
+                return { badge: 'bg-sky-100 text-sky-700 border-sky-200', border: 'border-l-sky-500', label: 'RAD 診斷', short: 'RAD' };
+            }
+            if (d.includes('RT')) {
+                return { badge: 'bg-amber-100 text-amber-700 border-amber-200', border: 'border-l-amber-500', label: 'RT 放腫', short: 'RT' };
+            }
+            if (d.includes('NM')) {
+                return { badge: 'bg-emerald-100 text-emerald-700 border-emerald-200', border: 'border-l-emerald-500', label: 'NM 核醫', short: 'NM' };
+            }
+            return { badge: 'bg-slate-100 text-slate-700 border-slate-200', border: 'border-l-slate-400', label: dept || '未分類', short: dept || '其他' };
+        }
+
+        function setFilter(type, value) {
+            filterState[type] = value;
+
+            if (type === 'dept') {
+                document.querySelectorAll('.dept-pill').forEach(btn => {
+                    const isSelected = btn.dataset.dept === value;
+                    if (isSelected) {
+                        btn.className = 'dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition-all bg-slate-800 text-white shadow-xs';
+                    } else {
+                        const d = btn.dataset.dept;
+                        let style = 'bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200';
+                        if (d === 'ALL') style = 'bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100';
+                        if (d === 'RAD') style = 'bg-sky-50 text-sky-700 border border-sky-200 hover:bg-sky-100';
+                        if (d === 'RT') style = 'bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100';
+                        if (d === 'NM') style = 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100';
+                        btn.className = `dept-pill px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all ${style}`;
+                    }
+                });
+            }
+
+            updateResetButtonVisibility();
+            renderSchedule();
+            applyModeUI();
+            lucide.createIcons();
+        }
+
+        function handleSearch(val) {
+            filterState.search = val.trim().toLowerCase();
+            document.getElementById('clear-search-btn').classList.toggle('hidden', !val);
+            updateResetButtonVisibility();
+            renderSchedule();
+            applyModeUI();
+            lucide.createIcons();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            handleSearch('');
+            input.focus();
+        }
+
+        function toggleTagFilter(tagKey) {
+            filterState.tags[tagKey] = !filterState.tags[tagKey];
+            const btn = document.getElementById(`tag-${tagKey}`);
+            if (filterState.tags[tagKey]) {
+                btn.className = 'tag-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow-2xs transition-all whitespace-nowrap flex items-center gap-1';
+            } else {
+                btn.className = 'tag-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all whitespace-nowrap flex items-center gap-1';
+            }
+            updateResetButtonVisibility();
+            renderSchedule();
+            applyModeUI();
+            lucide.createIcons();
+        }
+
+        function updateResetButtonVisibility() {
+            const hasActive =
+                filterState.dept !== 'ALL_ITEMS' ||
+                filterState.month !== 'ALL' ||
+                filterState.mode !== 'ALL' ||
+                filterState.search !== '' ||
+                filterState.tags.prePostTest ||
+                filterState.tags.hasVideo ||
+                filterState.tags.examOrOsce;
+
+            document.getElementById('reset-filters-btn').classList.toggle('hidden', !hasActive);
+        }
+
+        function resetAllFilters() {
+            filterState = {
+                dept: 'ALL_ITEMS',
+                month: 'ALL',
+                mode: 'ALL',
+                search: '',
+                tags: { prePostTest: false, hasVideo: false, examOrOsce: false }
+            };
+            document.getElementById('search-input').value = '';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            document.getElementById('month-select').value = 'ALL';
+            document.getElementById('mode-select').value = 'ALL';
+
+            ['prePostTest', 'hasVideo', 'examOrOsce'].forEach(k => {
+                const btn = document.getElementById(`tag-${k}`);
+                btn.className = 'tag-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all whitespace-nowrap flex items-center gap-1';
+            });
+
+            setFilter('dept', 'ALL_ITEMS');
+        }
+
+        function getFilteredCourses() {
+            return allCourses.filter(course => {
+                if (filterState.dept !== 'ALL_ITEMS') {
+                    const cDept = (course.dept || '').toUpperCase().trim();
+                    if (filterState.dept === 'ALL') {
+                        if (cDept !== 'ALL' && !cDept.includes('全')) return false;
+                    } else {
+                        if (!cDept.includes(filterState.dept)) return false;
+                    }
+                }
+
+                const isStandardDate = /^\d{4}-\d{2}-\d{2}$/.test(course.date);
+                if (filterState.month !== 'ALL') {
+                    if (filterState.month === 'UNDATED') {
+                        if (isStandardDate) return false;
+                    } else {
+                        if (!isStandardDate) return false;
+                        if (course.date.split('-')[1] !== filterState.month) return false;
+                    }
+                }
+
+                if (filterState.mode !== 'ALL') {
+                    if (filterState.mode === 'UNDATED') {
+                        if (isStandardDate) return false;
+                    } else {
+                        if ((course.mode || '') !== filterState.mode) return false;
+                    }
+                }
+
+                if (filterState.tags.prePostTest) {
+                    if (course.test !== '有' && course.test !== '是') return false;
+                }
+                if (filterState.tags.hasVideo) {
+                    if (course.video !== '有' && course.video !== '是' && course.mode !== '影音') return false;
+                }
+                if (filterState.tags.examOrOsce) {
+                    const text = `${course.name} ${course.category}`.toUpperCase();
+                    const isExam = text.includes('測驗') || text.includes('考') || text.includes('OSCE') || text.includes('讀書會') || text.includes('發表') || text.includes('報告') || text.includes('Q片');
+                    if (!isExam) return false;
+                }
+
+                if (filterState.search) {
+                    const hay = `${course.name} ${course.instructor} ${course.category} ${course.dept} ${course.date}`.toLowerCase();
+                    if (!hay.includes(filterState.search)) return false;
+                }
+
+                return true;
+            });
+        }
+
+        function renderSchedule() {
+            const filtered = getFilteredCourses();
+            const container = document.getElementById('schedule-container');
+            const todayStr = getTodayStr();
+
+            document.getElementById('stat-total').textContent = filtered.length;
+            document.getElementById('stat-prepost').textContent = filtered.filter(c => c.test === '有' || c.test === '是').length;
+            document.getElementById('stat-exams').textContent = filtered.filter(c => {
+                const t = `${c.name} ${c.category}`.toUpperCase();
+                return t.includes('測驗') || t.includes('考') || t.includes('OSCE') || t.includes('發表') || t.includes('報告');
+            }).length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-3xl p-10 text-center border border-slate-200/80 shadow-2xs">
+                        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="calendar-x-2" class="w-7 h-7"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-800">找不到符合條件的課程</h3>
+                        <p class="text-xs sm:text-sm text-slate-500 mt-1">請嘗試切換科別、月份，或清除搜尋關鍵字</p>
+                        <button onclick="resetAllFilters()" class="mt-4 px-4 py-2 bg-sky-600 text-white text-xs sm:text-sm font-semibold rounded-xl hover:bg-sky-700 transition-all">
+                            顯示全部課程
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const groups = [];
+            const groupMap = new Map();
+
+            filtered.forEach(course => {
+                const isStandardDate = /^\d{4}-\d{2}-\d{2}$/.test(course.date);
+                const dateKey = isStandardDate ? course.date : '待排程 / 線上自主課程';
+                if (!groupMap.has(dateKey)) {
+                    const gObj = {
+                        dateKey,
+                        isStandardDate,
+                        weekday: isStandardDate ? course.weekday : '',
+                        items: []
+                    };
+                    groupMap.set(dateKey, gObj);
+                    groups.push(gObj);
+                }
+                groupMap.get(dateKey).items.push(course);
+            });
+
+            let html = '';
+
+            groups.forEach(group => {
+                const isToday = group.dateKey === todayStr;
+                const weekdayLabel = group.isStandardDate ? formatWeekdayText(group.weekday, group.dateKey) : '';
+                const headerTitle = group.isStandardDate ? `${group.dateKey} ${weekdayLabel}` : `📌 ${group.dateKey}`;
+
+                html += `
+                    <div class="space-y-2.5">
+                        <div class="sticky top-[106px] sm:top-[110px] z-10 flex items-center justify-between py-1.5 px-3 rounded-xl ${isToday ? 'bg-rose-50/95 border border-rose-200' : 'bg-slate-200/80 backdrop-blur-xs'}">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs sm:text-sm font-bold ${isToday ? 'text-rose-700' : 'text-slate-700'}">${headerTitle}</span>
+                                ${isToday ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-500 text-white">TODAY 今日</span>` : ''}
+                            </div>
+                            <span class="text-[11px] font-medium text-slate-500">${group.items.length} 堂課</span>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                `;
+
+                group.items.forEach(course => {
+                    const deptStyle = getDeptStyle(course.dept);
+                    const hasPrePost = course.test === '有' || course.test === '是';
+                    const hasVideo = course.video === '有' || course.video === '是';
+                    const isVideoMode = course.mode === '影音';
+
+                    html += `
+                        <div onclick="openDetailModal(${course.id})" class="bg-white rounded-2xl p-4 border border-slate-200/90 border-l-4 ${deptStyle.border} shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-3 group">
+                            <div class="space-y-2">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
+                                        <i data-lucide="clock" class="w-3.5 h-3.5 text-sky-600"></i>
+                                        <span>${course.time || (course.weekday === '7' ? '週六時段' : '時間待定')}</span>
+                                    </div>
+                                    <div class="flex items-center gap-1.5">
+                                        ${course.category ? `<span class="text-[11px] font-medium text-slate-500 bg-slate-50 px-2 py-0.5 rounded-md border border-slate-200/70">${course.category}</span>` : ''}
+                                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold border ${deptStyle.badge}">
+                                            ${deptStyle.label}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <h3 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">
+                                    ${course.name}
+                                </h3>
+                            </div>
+
+                            <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                                <div class="flex items-center gap-1.5 text-slate-700 min-w-0 flex-1">
+                                    <i data-lucide="user" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                    <span class="font-medium break-words">${course.instructor || '未指定講師'}</span>
+                                </div>
+
+                                <div class="flex items-center gap-1.5 shrink-0">
+                                    ${isVideoMode
+                                        ? `<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-medium">影音</span>`
+                                        : (course.mode ? `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">${course.mode}</span>` : '')
+                                    }
+                                    ${hasVideo
+                                        ? `<span class="px-1.5 py-0.5 rounded-md bg-cyan-50 text-cyan-700 font-medium" title="有影音檔">影音檔</span>`
+                                        : ''
+                                    }
+                                    ${hasPrePost
+                                        ? `<span class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200/80 font-semibold">前後測</span>`
+                                        : ''
+                                    }
+
+                                    <div class="admin-only flex items-center gap-1 ml-1 pl-1.5 border-l border-slate-200" onclick="event.stopPropagation()">
+                                        <button onclick="openCourseFormModal(${course.id})" class="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors" title="修改課程">
+                                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                        <button onclick="requestDeleteCourse(${course.id})" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors" title="刪除課程">
+                                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                });
+
+                html += `
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // ==========================================
+        // 6. 課程詳情 Modal
+        // ==========================================
+        function openDetailModal(courseId) {
+            const course = allCourses.find(c => c.id === courseId);
+            if (!course) return;
+
+            const deptStyle = getDeptStyle(course.dept);
+            const deptBadge = document.getElementById('modal-dept-badge');
+            deptBadge.className = `px-2.5 py-1 rounded-lg text-xs font-bold border ${deptStyle.badge}`;
+            deptBadge.textContent = deptStyle.label;
+
+            const typeBadge = document.getElementById('modal-type-badge');
+            typeBadge.textContent = course.category || '一般課程';
+            typeBadge.classList.toggle('hidden', !course.category);
+
+            document.getElementById('modal-title').textContent = course.name;
+            const dayText = formatWeekdayText(course.weekday, course.date);
+            document.getElementById('modal-date').textContent = course.date ? `${course.date} ${dayText}` : `待排程 ${dayText}`;
+            document.getElementById('modal-time').textContent = course.time || '依臨床通知';
+            document.getElementById('modal-instructor').textContent = course.instructor || '未指定';
+            document.getElementById('modal-method').textContent = course.mode || '實體';
+
+            const hasPrePost = course.test === '有' || course.test === '是';
+            const ppBox = document.getElementById('modal-prepost-box');
+            const ppText = document.getElementById('modal-prepost-text');
+            if (hasPrePost) {
+                ppBox.className = 'flex-1 min-w-[140px] p-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-800 flex items-center gap-2.5';
+                ppText.textContent = '需完成前後測';
+            } else {
+                ppBox.className = 'flex-1 min-w-[140px] p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 flex items-center gap-2.5';
+                ppText.textContent = '無需前後測';
+            }
+
+            const hasVideo = course.video === '有' || course.video === '是' || course.mode === '影音';
+            const vidBox = document.getElementById('modal-video-box');
+            const vidText = document.getElementById('modal-video-text');
+            if (hasVideo) {
+                vidBox.className = 'flex-1 min-w-[140px] p-3 rounded-xl border border-cyan-200 bg-cyan-50 text-cyan-800 flex items-center gap-2.5';
+                vidText.textContent = '有數位影音';
+            } else {
+                vidBox.className = 'flex-1 min-w-[140px] p-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-500 flex items-center gap-2.5';
+                vidText.textContent = '無影音檔';
+            }
+
+            const icsBtn = document.getElementById('modal-ics-btn');
+            const isStandardDate = /^\d{4}-\d{2}-\d{2}$/.test(course.date);
+            if (isStandardDate) {
+                icsBtn.disabled = false;
+                icsBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+                icsBtn.onclick = () => downloadICS([course], `${course.name}.ics`);
+            } else {
+                icsBtn.disabled = true;
+                icsBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                icsBtn.onclick = null;
+            }
+
+            const editBtn = document.getElementById('modal-edit-btn');
+            const delBtn = document.getElementById('modal-delete-btn');
+            editBtn.onclick = () => {
+                closeDetailModal();
+                openCourseFormModal(course.id);
+            };
+            delBtn.onclick = () => {
+                closeDetailModal();
+                requestDeleteCourse(course.id);
+            };
+
+            document.getElementById('detail-modal').classList.remove('hidden');
+            applyModeUI();
+            lucide.createIcons();
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detail-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 7. 新增、修改、刪除課程功能
+        // ==========================================
+        function updateInstructorDatalist() {
+            const datalist = document.getElementById('instructor-suggestions');
+            if (!datalist) return;
+            const uniqueInstructors = [...new Set(allCourses.map(c => (c.instructor || '').trim()).filter(Boolean))];
+            datalist.innerHTML = uniqueInstructors.map(name => `<option value="${name}">`).join('');
+        }
+
+        function autoFillWeekdayFromDate() {
+            const dateVal = document.getElementById('form-date').value;
+            if (!dateVal) return;
+            const [y, m, d] = dateVal.split('-').map(Number);
+            const jsDay = new Date(y, m - 1, d).getDay();
+            document.getElementById('form-weekday').value = String(jsDay + 1);
+        }
+
+        function clearFormDate() {
+            document.getElementById('form-date').value = '';
+            document.getElementById('form-weekday').value = '';
+        }
+
+        function openCourseFormModal(courseId = null) {
+            if (isReadOnly) return;
+
+            const formTitle = document.getElementById('form-modal-title');
+            const idInput = document.getElementById('form-course-id');
+
+            if (courseId !== null) {
+                const course = allCourses.find(c => c.id === courseId);
+                if (!course) return;
+                formTitle.textContent = '修改課程資訊';
+                idInput.value = course.id;
+                document.getElementById('form-name').value = course.name || '';
+                document.getElementById('form-instructor').value = course.instructor || '';
+                document.getElementById('form-date').value = /^\d{4}-\d{2}-\d{2}$/.test(course.date) ? course.date : '';
+                document.getElementById('form-weekday').value = course.weekday || '';
+                document.getElementById('form-time').value = course.time || '';
+                document.getElementById('form-dept').value = course.dept || '';
+                document.getElementById('form-category').value = course.category || '';
+                document.getElementById('form-mode').value = course.mode || '實體';
+                document.getElementById('form-video').value = (course.video === '有' || course.video === '是') ? '有' : '';
+                document.getElementById('form-test').value = (course.test === '有' || course.test === '是') ? '有' : '';
+            } else {
+                formTitle.textContent = '新增課程';
+                idInput.value = '';
+                document.getElementById('course-form').reset();
+                document.getElementById('form-dept').value = 'RAD';
+                document.getElementById('form-mode').value = '實體';
+            }
+
+            document.getElementById('course-form-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeCourseFormModal() {
+            document.getElementById('course-form-modal').classList.add('hidden');
+        }
+
+        function saveCourseForm(event) {
+            event.preventDefault();
+            if (isReadOnly) return;
+
+            const editId = document.getElementById('form-course-id').value;
+            const name = document.getElementById('form-name').value.trim();
+            if (!name) return;
+
+            const courseData = {
+                date: document.getElementById('form-date').value.trim(),
+                weekday: document.getElementById('form-weekday').value.trim(),
+                time: document.getElementById('form-time').value.trim(),
+                name: name,
+                instructor: document.getElementById('form-instructor').value.trim(),
+                dept: document.getElementById('form-dept').value.trim().toUpperCase(),
+                category: document.getElementById('form-category').value.trim(),
+                mode: document.getElementById('form-mode').value,
+                video: document.getElementById('form-video').value,
+                test: document.getElementById('form-test').value
+            };
+
+            if (editId) {
+                const idx = allCourses.findIndex(c => c.id === Number(editId));
+                if (idx !== -1) {
+                    allCourses[idx] = { ...allCourses[idx], ...courseData };
+                    showToast('已更新課程資訊', 'success');
+                }
+            } else {
+                const maxId = allCourses.reduce((max, c) => Math.max(max, Number(c.id) || 0), 0);
+                allCourses.push({
+                    id: maxId + 1,
+                    ...courseData
+                });
+                showToast('已新增課程至課表', 'success');
+            }
+
+            allCourses.sort((a, b) => {
+                const da = /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : '9999-99-99';
+                const db = /^\d{4}-\d{2}-\d{2}$/.test(b.date) ? b.date : '9999-99-99';
+                if (da !== db) return da.localeCompare(db);
+                return (a.time || '').localeCompare(b.time || '');
+            });
+
+            persistCourses();
+            closeCourseFormModal();
+            refreshAllViews();
+        }
+
+        function requestDeleteCourse(courseId) {
+            if (isReadOnly) return;
+            const course = allCourses.find(c => c.id === courseId);
+            if (!course) return;
+
+            document.getElementById('confirm-title').textContent = '確定要刪除此課程嗎？';
+            document.getElementById('confirm-desc').textContent = `即將刪除「${course.name}」(${course.instructor || '無講師'})，刪除後將從目前課表中移除。`;
+
+            const execBtn = document.getElementById('confirm-exec-btn');
+            execBtn.onclick = () => {
+                allCourses = allCourses.filter(c => c.id !== courseId);
+                persistCourses();
+                closeConfirmModal();
+                refreshAllViews();
+                showToast('已刪除該筆課程', 'info');
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function confirmResetDefault() {
+            if (isReadOnly) return;
+            document.getElementById('confirm-title').textContent = '還原為預設 114-2 課表？';
+            document.getElementById('confirm-desc').textContent = '這將會清除本機暫存的修改紀錄，並恢復為內建 91 筆「114-2 課程」資料。';
+
+            const execBtn = document.getElementById('confirm-exec-btn');
+            execBtn.onclick = () => {
+                allCourses = JSON.parse(JSON.stringify(DEFAULT_COURSES));
+                dataSourceType = 'embedded-default';
+                localStorage.removeItem(STORAGE_KEY);
+                localStorage.removeItem(TITLE_STORAGE_KEY);
+                document.getElementById('app-title').textContent = '114學年度第2學期實習生課程表';
+                closeConfirmModal();
+                resetAllFilters();
+                refreshAllViews();
+                showToast('已還原為預設 114-2 實習生課程表', 'success');
+            };
+
+            document.getElementById('confirm-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        // ==========================================
+        // 8. 分享學生唯讀版
+        // ==========================================
+        function openShareModal() {
+            if (isReadOnly) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('mode', 'view');
+            document.getElementById('readonly-url-input').value = url.toString();
+            document.getElementById('share-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeShareModal() {
+            document.getElementById('share-modal').classList.add('hidden');
+        }
+
+        function copyReadOnlyUrl() {
+            const input = document.getElementById('readonly-url-input');
+            input.select();
+            input.setSelectionRange(0, 99999);
+            try {
+                document.execCommand('copy');
+                showToast('已複製「學生唯讀版」連結！', 'success');
+            } catch (err) {
+                showToast('複製失敗，請手動全選複製網址', 'error');
+            }
+        }
+
+        function exportReadOnlyHTML() {
+            if (isReadOnly) return;
+            try {
+                let docHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+                docHtml = docHtml.replace(/const FORCE_READONLY = false;/, 'const FORCE_READONLY = true;');
+                const serializedCourses = JSON.stringify(allCourses, null, 4);
+                docHtml = docHtml.replace(/const DEFAULT_COURSES = \[[\s\S]*?\];/, `const DEFAULT_COURSES = ${serializedCourses};`);
+
+                const blob = new Blob([docHtml], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                const titleText = document.getElementById('app-title').textContent.trim() || '114-2實習生課程表';
+                a.href = url;
+                a.download = `${titleText}_學生唯讀版.html`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                showToast('已下載「學生唯讀版 .html」，可直接傳給學生！', 'success');
+            } catch (err) {
+                showToast('產生唯讀檔案時發生錯誤', 'error');
+            }
+        }
+
+        // ==========================================
+        // 9. Excel 與 JSON 匯入/匯出 + 範例 Modal
+        // ==========================================
+        function openImportModal() {
+            if (isReadOnly) return;
+            document.getElementById('import-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeImportModal() {
+            document.getElementById('import-modal').classList.add('hidden');
+        }
+
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('drop-zone');
+            if (!dropZone) return;
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(ev => {
+                dropZone.addEventListener(ev, e => { e.preventDefault(); e.stopPropagation(); }, false);
+            });
+            ['dragenter', 'dragover'].forEach(ev => {
+                dropZone.addEventListener(ev, () => dropZone.classList.add('border-sky-600', 'bg-sky-100/60'), false);
+            });
+            ['dragleave', 'drop'].forEach(ev => {
+                dropZone.addEventListener(ev, () => dropZone.classList.remove('border-sky-600', 'bg-sky-100/60'), false);
+            });
+            dropZone.addEventListener('drop', e => {
+                if (e.dataTransfer.files.length > 0) processImportFile(e.dataTransfer.files[0]);
+            }, false);
+        }
+
+        function handleFileSelect(event) {
+            if (event.target.files[0]) processImportFile(event.target.files[0]);
+        }
+
+        function processImportFile(file) {
+            currentFilename = file.name.replace(/\.(xlsx|xls|json)$/i, '');
+            const isJson = /\.json$/i.test(file.name);
+
+            if (isJson) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const raw = JSON.parse(e.target.result);
+                        const arr = Array.isArray(raw) ? raw : (raw.courses || raw.data || []);
+                        parsedJsonCourses = normalizeCourseArray(arr);
+                        importKind = 'json';
+                        currentWorkbook = null;
+
+                        document.getElementById('loaded-filename').textContent = `已讀取 JSON：${file.name}`;
+                        document.getElementById('sheet-select-wrapper').classList.add('hidden');
+                        document.getElementById('sheet-selector-box').classList.remove('hidden');
+
+                        const msgEl = document.getElementById('sheet-preview-msg');
+                        const confirmBtn = document.getElementById('confirm-import-btn');
+                        if (parsedJsonCourses.length > 0) {
+                            msgEl.innerHTML = `<span class="text-sky-700 font-semibold">✅ 成功解析 ${parsedJsonCourses.length} 筆 JSON 課程資料！</span><br><span class="text-slate-500">範例：${parsedJsonCourses[0].name}（${parsedJsonCourses[0].instructor || '無講師'}）</span>`;
+                            confirmBtn.disabled = false;
+                        } else {
+                            msgEl.innerHTML = `<span class="text-rose-600 font-semibold">⚠️ JSON 檔案中找不到有效的課程陣列。</span>`;
+                            confirmBtn.disabled = true;
+                        }
+                    } catch (err) {
+                        showToast('JSON 格式錯誤，請檢查語法', 'error');
+                    }
+                };
+                reader.readAsText(file, 'utf-8');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    currentWorkbook = XLSX.read(data, { type: 'array', cellDates: false });
+                    parsedJsonCourses = [];
+                    importKind = 'excel';
+
+                    const sheetNames = currentWorkbook.SheetNames;
+                    if (!sheetNames || sheetNames.length === 0) {
+                        showToast('Excel 檔案中找不到任何工作表', 'error');
+                        return;
+                    }
+
+                    const selectEl = document.getElementById('sheet-select');
+                    selectEl.innerHTML = '';
+
+                    let preferredIndex = 0;
+                    sheetNames.forEach((name, idx) => {
+                        const opt = document.createElement('option');
+                        opt.value = name;
+                        opt.textContent = name;
+                        selectEl.appendChild(opt);
+                        if (name.includes('114-2 課程') || name.includes('課程')) {
+                            preferredIndex = idx;
+                        }
+                    });
+
+                    selectEl.selectedIndex = preferredIndex;
+                    document.getElementById('sheet-select-wrapper').classList.remove('hidden');
+                    document.getElementById('loaded-filename').textContent = `已讀取 Excel：${file.name}`;
+                    document.getElementById('sheet-selector-box').classList.remove('hidden');
+                    previewSelectedSheet();
+                } catch (err) {
+                    showToast('解析 Excel 失敗，請確認檔案格式', 'error');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function normalizeExcelDate(val) {
+            if (val === undefined || val === null || val === '') return '';
+            if (typeof val === 'number' && val > 30000 && val < 70000) {
+                const utcDays = Math.floor(val - 25569);
+                const dateObj = new Date(utcDays * 86400 * 1000);
+                const y = dateObj.getUTCFullYear();
+                const m = String(dateObj.getUTCMonth() + 1).padStart(2, '0');
+                const d = String(dateObj.getUTCDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            }
+            const str = String(val).trim();
+            const match = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+            if (match) {
+                return `${match[1]}-${match[2].padStart(2, '0')}-${match[3].padStart(2, '0')}`;
+            }
+            return str;
+        }
+
+        function parseSheetData(sheetName) {
+            if (!currentWorkbook) return [];
+            const worksheet = currentWorkbook.Sheets[sheetName];
+            const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+            if (!rawRows || rawRows.length === 0) return [];
+
+            let headerRowIndex = -1;
+            let colMap = { date: -1, weekday: -1, time: -1, name: -1, instructor: -1, dept: -1, category: -1, mode: -1, video: -1, test: -1 };
+
+            for (let r = 0; r < Math.min(10, rawRows.length); r++) {
+                const row = rawRows[r].map(cell => String(cell).trim());
+                if (row.some(c => c.includes('課程名稱') || c === '課程')) {
+                    headerRowIndex = r;
+                    row.forEach((cellText, idx) => {
+                        if (cellText.includes('日期')) colMap.date = idx;
+                        else if (cellText.includes('星期')) colMap.weekday = idx;
+                        else if (cellText.includes('時間')) colMap.time = idx;
+                        else if (cellText.includes('課程名稱') || cellText === '課程') colMap.name = idx;
+                        else if (cellText.includes('講師') || cellText.includes('教師')) colMap.instructor = idx;
+                        else if (cellText.includes('科別')) colMap.dept = idx;
+                        else if (cellText.includes('類別')) colMap.category = idx;
+                        else if (cellText.includes('方式')) colMap.mode = idx;
+                        else if (cellText.includes('影音')) colMap.video = idx;
+                        else if (cellText.includes('前後測')) colMap.test = idx;
+                    });
+                    break;
+                }
+            }
+
+            if (headerRowIndex === -1 || colMap.name === -1) return [];
+
+            const parsedList = [];
+            let lastDate = '';
+            let lastWeekday = '';
+            let idCounter = 1;
+
+            for (let r = headerRowIndex + 1; r < rawRows.length; r++) {
+                const row = rawRows[r];
+                const rawName = String(row[colMap.name] || '').trim();
+                if (!rawName || rawName === '課程名稱') continue;
+
+                const rawDateVal = colMap.date !== -1 ? row[colMap.date] : '';
+                const rawWeekday = colMap.weekday !== -1 ? String(row[colMap.weekday] || '').trim() : '';
+                const rawTime = colMap.time !== -1 ? String(row[colMap.time] || '').trim() : '';
+                const rawInstructor = colMap.instructor !== -1 ? String(row[colMap.instructor] || '').trim() : '';
+
+                let normDate = normalizeExcelDate(rawDateVal);
+                if (!normDate && lastDate && /^\d{4}-\d{2}-\d{2}$/.test(lastDate) && rawTime) {
+                    normDate = lastDate;
+                } else if (/^\d{4}-\d{2}-\d{2}$/.test(normDate)) {
+                    lastDate = normDate;
+                } else {
+                    normDate = '';
+                    lastDate = '';
+                }
+
+                let weekdayVal = rawWeekday;
+                if (!weekdayVal && normDate === lastDate && lastWeekday) {
+                    weekdayVal = lastWeekday;
+                } else {
+                    lastWeekday = weekdayVal;
+                }
+
+                parsedList.push({
+                    id: idCounter++,
+                    date: normDate,
+                    weekday: weekdayVal,
+                    time: rawTime,
+                    name: rawName,
+                    instructor: rawInstructor,
+                    dept: colMap.dept !== -1 ? String(row[colMap.dept] || '').trim().toUpperCase() : '',
+                    category: colMap.category !== -1 ? String(row[colMap.category] || '').trim() : '',
+                    mode: colMap.mode !== -1 ? String(row[colMap.mode] || '').trim() : '',
+                    video: colMap.video !== -1 ? String(row[colMap.video] || '').trim() : '',
+                    test: colMap.test !== -1 ? String(row[colMap.test] || '').trim() : ''
+                });
+            }
+
+            return parsedList;
+        }
+
+        function previewSelectedSheet() {
+            const sheetName = document.getElementById('sheet-select').value;
+            const previewCourses = parseSheetData(sheetName);
+            const msgEl = document.getElementById('sheet-preview-msg');
+            const confirmBtn = document.getElementById('confirm-import-btn');
+
+            if (previewCourses.length > 0) {
+                msgEl.innerHTML = `<span class="text-sky-700 font-semibold">✅ 成功解析 ${previewCourses.length} 筆課程資料！</span><br><span class="text-slate-500">範例：${previewCourses[0].name}（${previewCourses[0].instructor || '無講師'}）</span>`;
+                confirmBtn.disabled = false;
+            } else {
+                msgEl.innerHTML = `<span class="text-rose-600 font-semibold">⚠️ 此工作表未偵測到「課程名稱」欄位，請切換其他工作表。</span>`;
+                confirmBtn.disabled = true;
+            }
+        }
+
+        function confirmImportSheet() {
+            if (isReadOnly) return;
+            let parsed = [];
+            let sourceLabel = currentFilename;
+
+            if (importKind === 'json') {
+                parsed = parsedJsonCourses;
+            } else {
+                const sheetName = document.getElementById('sheet-select').value;
+                parsed = parseSheetData(sheetName);
+                sourceLabel = `${currentFilename} (${sheetName})`;
+            }
+
+            if (!parsed || parsed.length === 0) return;
+
+            const importMode = document.querySelector('input[name="import-mode"]:checked').value;
+            if (importMode === 'merge') {
+                let maxId = allCourses.reduce((m, c) => Math.max(m, Number(c.id) || 0), 0);
+                parsed.forEach(item => {
+                    item.id = ++maxId;
+                    allCourses.push(item);
+                });
+                showToast(`已合併新增 ${parsed.length} 筆課程！`, 'success');
+            } else {
+                allCourses = parsed;
+                document.getElementById('app-title').textContent = sourceLabel;
+                localStorage.setItem(TITLE_STORAGE_KEY, sourceLabel);
+                showToast(`已匯入並更新 ${parsed.length} 筆課程！`, 'success');
+            }
+
+            persistCourses();
+            closeImportModal();
+            resetAllFilters();
+            refreshAllViews();
+        }
+
+        // 直接下載 schedule.json 供更新至 GitHub
+        function downloadScheduleJSON(coursesArr, filename = 'schedule.json') {
+            const payload = JSON.stringify(coursesArr, null, 2);
+            const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`已下載 ${filename}（共 ${coursesArr.length} 筆），可上傳至 GitHub 覆蓋更新`, 'success');
+        }
+
+        // 範例 schedule.json Modal
+        function openJsonSampleModal() {
+            const codeEl = document.getElementById('json-sample-code');
+            codeEl.textContent = JSON.stringify(DEFAULT_COURSES, null, 2);
+            document.getElementById('json-sample-modal').classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeJsonSampleModal() {
+            document.getElementById('json-sample-modal').classList.add('hidden');
+        }
+
+        function copySampleJSON() {
+            const text = document.getElementById('json-sample-code').textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('已複製 schedule.json 內容！', 'success');
+            } catch (e) {
+                showToast('複製失敗，請手動選取複製', 'error');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // ==========================================
+        // 10. 匯出行事曆 (.ics) 與 Excel (.xlsx)
+        // ==========================================
+        function downloadICS(coursesToExport, filename = '實習生課程表.ics') {
+            const validCourses = coursesToExport.filter(c => /^\d{4}-\d{2}-\d{2}$/.test(c.date));
+            if (validCourses.length === 0) {
+                showToast('所選課程沒有具體日期，無法匯入行事曆', 'error');
+                return;
+            }
+
+            let icsLines = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//Hospital Radiology Intern Schedule//ZH-TW',
+                'CALSCALE:GREGORIAN',
+                'METHOD:PUBLISH'
+            ];
+
+            validCourses.forEach(c => {
+                const dateCompact = c.date.replace(/-/g, '');
+                let startTime = '090000';
+                let endTime = '100000';
+
+                const timeMatch = (c.time || '').match(/(\d{2}):?(\d{2})\s*[-~～]\s*(\d{2}):?(\d{2})/);
+                if (timeMatch) {
+                    startTime = `${timeMatch[1]}${timeMatch[2]}00`;
+                    endTime = `${timeMatch[3]}${timeMatch[4]}00`;
+                }
+
+                const uid = `rad-intern-${dateCompact}-${c.id}@hospital.edu.tw`;
+                const summary = `[${c.dept || '課程'}] ${c.name}`;
+                const desc = `講師：${c.instructor || '未指定'}\\n科別：${c.dept}\\n類別：${c.category}\\n方式：${c.mode}\\n前後測：${c.test || '無'} | 影音：${c.video || '無'}`;
+
+                icsLines.push(
+                    'BEGIN:VEVENT',
+                    `UID:${uid}`,
+                    `DTSTAMP:${dateCompact}T000000Z`,
+                    `DTSTART;TZID=Asia/Taipei:${dateCompact}T${startTime}`,
+                    `DTEND;TZID=Asia/Taipei:${dateCompact}T${endTime}`,
+                    `SUMMARY:${summary}`,
+                    `DESCRIPTION:${desc}`,
+                    `LOCATION:${c.mode === '影音' ? '數位學習平台' : '醫院放射科'}`,
+                    'END:VEVENT'
+                );
+            });
+
+            icsLines.push('END:VCALENDAR');
+
+            const blob = new Blob([icsLines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast(`已匯出 ${validCourses.length} 堂課程至行事曆`, 'success');
+        }
+
+        function exportFilteredICS() {
+            const filtered = getFilteredCourses();
+            downloadICS(filtered, '114-2實習生課表_篩選匯出.ics');
+        }
+
+        function exportExcel() {
+            const filtered = getFilteredCourses();
+            if (filtered.length === 0) {
+                showToast('目前沒有可匯出的課程資料', 'error');
+                return;
+            }
+
+            const exportRows = filtered.map(c => ({
+                '日期': c.date,
+                '星期': c.weekday,
+                '課程時間': c.time,
+                '課程名稱': c.name,
+                '講師': c.instructor,
+                '科別': c.dept,
+                '類別': c.category,
+                '方式': c.mode,
+                '影音': c.video,
+                '前後測': c.test
+            }));
+
+            const ws = XLSX.utils.json_to_sheet(exportRows);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, '114-2 課程');
+            XLSX.writeFile(wb, '114學年度第2學期實習生課程表_匯出.xlsx');
+            showToast('Excel 課表已下載', 'success');
+        }
+
+        // ==========================================
+        // 11. UI 輔助功能
+        // ==========================================
+        function toggleMoreMenu() {
+            document.getElementById('more-menu').classList.toggle('hidden');
+        }
+
+        document.addEventListener('click', e => {
+            const menu = document.getElementById('more-menu');
+            const btn = document.getElementById('more-menu-btn');
+            if (menu && !menu.classList.contains('hidden') && !menu.contains(e.target) && !btn.contains(e.target)) {
+                menu.classList.add('hidden');
+            }
+        });
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : (type === 'success' ? 'bg-emerald-700' : 'bg-slate-800');
+            toast.className = `${bgClass} text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 animate-fade-in`;
+            toast.innerHTML = `<span>${message}</span>`;
+
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
